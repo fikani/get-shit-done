@@ -6,8 +6,8 @@ This roadmap adapts Get Shit Done (GSD) for native Cursor CLI integration by ext
 
 ## Phases
 
-- [ ] **Phase 1: Format Conversion Foundation** - Build and test conversion functions for Cursor formats
-- [ ] **Phase 2: Cursor Runtime Installation** - Extend installer to support Cursor as 4th runtime
+- [x] **Phase 1: Format Conversion Foundation** - Build and test conversion functions for Cursor formats
+- [x] **Phase 2: Cursor Runtime Installation** - Extend installer to support Cursor as 4th runtime
 - [ ] **Phase 3: Workflow Integration** - Validate full GSD workflows execute correctly in Cursor
 - [ ] **Phase 4: Verification & Documentation** - Create guides and verify cross-platform compatibility
 
@@ -30,9 +30,9 @@ This roadmap adapts Get Shit Done (GSD) for native Cursor CLI integration by ext
 **Plans**: 3 plans
 
 Plans:
-- [ ] 01-01-PLAN.md -- Hooks converter + tool name mapper (TDD)
-- [ ] 01-02-PLAN.md -- Rules converter + path resolver (TDD)
-- [ ] 01-03-PLAN.md -- Attribution handler + converter index API + integration tests
+- [x] 01-01-PLAN.md -- Hooks converter + tool name mapper (TDD)
+- [x] 01-02-PLAN.md -- Rules converter + path resolver (TDD)
+- [x] 01-03-PLAN.md -- Attribution handler + converter index API + integration tests
 
 ### Phase 2: Cursor Runtime Installation
 **Goal**: Users can install GSD to Cursor CLI using native .cursor/ directory structure
@@ -51,9 +51,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 02-01-PLAN.md -- CLI argument parsing + Cursor install with Phase 1 converter integration
-- [ ] 02-02-PLAN.md -- Cursor uninstall + multi-runtime orchestration updates
-- [ ] 02-03-PLAN.md -- Integration tests for Cursor install/uninstall flows
+- [x] 02-01-PLAN.md -- CLI argument parsing + Cursor install with Phase 1 converter integration
+- [x] 02-02-PLAN.md -- Cursor uninstall + multi-runtime orchestration updates
+- [x] 02-03-PLAN.md -- Integration tests for Cursor install/uninstall flows
 
 ### Phase 3: Workflow Integration
 **Goal**: Full GSD workflows execute correctly in Cursor CLI environment
@@ -99,8 +99,8 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Format Conversion Foundation | 0/3 | Planned | - |
-| 2. Cursor Runtime Installation | 0/3 | Planned | - |
+| 1. Format Conversion Foundation | 3/3 | ✓ Complete | 2026-02-09 |
+| 2. Cursor Runtime Installation | 3/3 | ✓ Complete | 2026-02-09 |
 | 3. Workflow Integration | 0/TBD | Not started | - |
 | 4. Verification & Documentation | 0/TBD | Not started | - |
 

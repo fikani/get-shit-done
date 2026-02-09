@@ -7,7 +7,7 @@ This roadmap adapts Get Shit Done (GSD) for native Cursor CLI integration by ext
 ## Phases
 
 - [x] **Phase 1: Format Conversion Foundation** - Build and test conversion functions for Cursor formats
-- [x] **Phase 2: Cursor Runtime Installation** - Extend installer to support Cursor as 4th runtime
+- [ ] **Phase 2: Cursor Runtime Installation** - Extend installer to support Cursor as 4th runtime
 - [ ] **Phase 3: Workflow Integration** - Validate full GSD workflows execute correctly in Cursor
 - [ ] **Phase 4: Verification & Documentation** - Create guides and verify cross-platform compatibility
 
@@ -35,7 +35,7 @@ Plans:
 - [x] 01-03-PLAN.md -- Attribution handler + converter index API + integration tests
 
 ### Phase 2: Cursor Runtime Installation
-**Goal**: Users can install GSD to Cursor CLI using native .cursor/ directory structure
+**Goal**: Users can install GSD to Cursor CLI using native .cursor/ directory structure with commands discoverable via / prefix
 
 **Depends on**: Phase 1
 
@@ -45,15 +45,16 @@ Plans:
   1. Users can run `npx get-shit-done --cursor --global` and install succeeds to ~/.cursor/
   2. Users can run `npx get-shit-done --cursor --local` and install succeeds to .cursor/
   3. Users can run `npx get-shit-done --all` and install succeeds to all 4 runtimes (claude, opencode, gemini, cursor)
-  4. Installed files use correct Cursor formats (hooks.json, .mdc rules, proper directory structure)
+  4. Installed files use correct Cursor formats (hooks.json, commands as .md in commands/gsd/, proper directory structure)
   5. Uninstall command removes Cursor installation cleanly without affecting other runtimes
 
-**Plans**: 3 plans
+**Plans**: 4 plans
 
 Plans:
 - [x] 02-01-PLAN.md -- CLI argument parsing + Cursor install with Phase 1 converter integration
 - [x] 02-02-PLAN.md -- Cursor uninstall + multi-runtime orchestration updates
 - [x] 02-03-PLAN.md -- Integration tests for Cursor install/uninstall flows
+- [ ] 02-04-PLAN.md -- Fix Cursor command discovery (commands/gsd .md instead of rules/gsd .mdc)
 
 ### Phase 3: Workflow Integration
 **Goal**: Full GSD workflows execute correctly in Cursor CLI environment
@@ -99,8 +100,8 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Format Conversion Foundation | 3/3 | ✓ Complete | 2026-02-09 |
-| 2. Cursor Runtime Installation | 3/3 | ✓ Complete | 2026-02-09 |
+| 1. Format Conversion Foundation | 3/3 | Complete | 2026-02-09 |
+| 2. Cursor Runtime Installation | 3/4 | Gap closure | - |
 | 3. Workflow Integration | 0/TBD | Not started | - |
 | 4. Verification & Documentation | 0/TBD | Not started | - |
 

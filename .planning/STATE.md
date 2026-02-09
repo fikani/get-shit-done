@@ -11,30 +11,30 @@ See: .planning/PROJECT.md (updated 2026-02-09)
 ## Current Position
 
 Phase: 2 of 4 (Cursor Runtime Installation)
-Plan: 1 of 3 in current phase
+Plan: 2 of 3 in current phase
 Status: In Progress
-Last activity: 2026-02-09 — Completed 02-01 (Cursor Runtime Installation)
+Last activity: 2026-02-09 — Completed 02-02 (Multi-Runtime Orchestration and Cursor Uninstall)
 
-Progress: [████░░░░░░] 40%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 4
-- Average duration: ~4 minutes
-- Total execution time: 0.27 hours
+- Total plans completed: 5
+- Average duration: ~3.5 minutes
+- Total execution time: 0.32 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01 | 3 | ~12 min | ~4 min |
-| 02 | 1 | ~4 min | ~4 min |
+| 02 | 2 | ~7 min | ~3.5 min |
 
 **Recent Trend:**
-- 01-02: Rules Converter and Path Resolver (TDD) — 4m 17s
 - 01-03: Attribution Handler and Converter Index — 4m 6s
 - 02-01: Cursor Runtime Installation — 4m
+- 02-02: Multi-Runtime Orchestration and Cursor Uninstall — 2m 58s
 
 *Updated after each plan completion*
 
@@ -59,6 +59,9 @@ Recent decisions affecting current work:
 - Extensions directory (02-01): Using extensions/gsd/ for Cursor core files (Cursor-native pattern)
 - Hooks.json merge (02-01): GSD hooks overlay existing, GSD wins on collision per user decision
 - Agent file format (02-01): Agents keep .md extension (Cursor reads AGENTS.md and agent .md files)
+- Fail-open installation (02-02): Multi-runtime install uses try/catch per runtime to prevent cascading failures
+- Cursor uninstall strategy (02-02): Clean hooks.json instead of settings.json, remove rules/gsd and extensions/gsd
+- Runtime-specific manifest (02-02): Track extensions/gsd and rules/gsd for Cursor, get-shit-done and commands/gsd for others
 
 ### Pending Todos
 
@@ -77,8 +80,8 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-09
-Stopped at: Completed 02-01-PLAN.md (Cursor Runtime Installation)
+Stopped at: Completed 02-02-PLAN.md (Multi-Runtime Orchestration and Cursor Uninstall)
 Resume file: None
 
 ---
-*Next action:* Continue Phase 2 - Test Cursor installation (02-02)
+*Next action:* Continue Phase 2 - Test Cursor installation (02-03)

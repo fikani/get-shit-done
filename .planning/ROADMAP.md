@@ -48,10 +48,12 @@ Plans:
   4. Installed files use correct Cursor formats (hooks.json, .mdc rules, proper directory structure)
   5. Uninstall command removes Cursor installation cleanly without affecting other runtimes
 
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 02-01: TBD during phase planning
+- [ ] 02-01-PLAN.md -- CLI argument parsing + Cursor install with Phase 1 converter integration
+- [ ] 02-02-PLAN.md -- Cursor uninstall + multi-runtime orchestration updates
+- [ ] 02-03-PLAN.md -- Integration tests for Cursor install/uninstall flows
 
 ### Phase 3: Workflow Integration
 **Goal**: Full GSD workflows execute correctly in Cursor CLI environment
@@ -98,7 +100,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Format Conversion Foundation | 0/3 | Planned | - |
-| 2. Cursor Runtime Installation | 0/TBD | Not started | - |
+| 2. Cursor Runtime Installation | 0/3 | Planned | - |
 | 3. Workflow Integration | 0/TBD | Not started | - |
 | 4. Verification & Documentation | 0/TBD | Not started | - |
 

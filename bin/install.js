@@ -973,23 +973,25 @@ function uninstall(isGlobal, runtime = 'claude') {
         let hooksConfig = JSON.parse(fs.readFileSync(hooksPath, 'utf8'));
         let hooksModified = false;
 
-        // Iterate over each event type in hooks.json
-        for (const eventType of Object.keys(hooksConfig)) {
-          if (Array.isArray(hooksConfig[eventType])) {
-            const before = hooksConfig[eventType].length;
-            // Filter out entries where command includes 'gsd-'
-            hooksConfig[eventType] = hooksConfig[eventType].filter(entry => {
-              if (entry && entry.command && entry.command.includes('gsd-')) {
-                return false; // Remove GSD hooks
+        // Iterate over each event type in hooks.json (inside hooks.hooks)
+        if (hooksConfig.hooks) {
+          for (const eventType of Object.keys(hooksConfig.hooks)) {
+            if (Array.isArray(hooksConfig.hooks[eventType])) {
+              const before = hooksConfig.hooks[eventType].length;
+              // Filter out entries where command includes 'gsd-'
+              hooksConfig.hooks[eventType] = hooksConfig.hooks[eventType].filter(entry => {
+                if (entry && entry.command && entry.command.includes('gsd-')) {
+                  return false; // Remove GSD hooks
+                }
+                return true;
+              });
+              if (hooksConfig.hooks[eventType].length < before) {
+                hooksModified = true;
               }
-              return true;
-            });
-            if (hooksConfig[eventType].length < before) {
-              hooksModified = true;
-            }
-            // Remove empty event arrays
-            if (hooksConfig[eventType].length === 0) {
-              delete hooksConfig[eventType];
+              // Remove empty event arrays
+              if (hooksConfig.hooks[eventType].length === 0) {
+                delete hooksConfig.hooks[eventType];
+              }
             }
           }
         }
@@ -1432,6 +1434,9 @@ function reportLocalPatches(configDir) {
  * Install Cursor hooks.json with merge strategy
  */
 function installCursorHooks(targetDir, pathPrefix, runtime) {
+  // Ensure target directory exists
+  fs.mkdirSync(targetDir, { recursive: true });
+
   const hooksPath = path.join(targetDir, 'hooks.json');
 
   // Read existing hooks.json if present (for merge)
@@ -1467,8 +1472,28 @@ function installCursorHooks(targetDir, pathPrefix, runtime) {
   // Convert using Phase 1 converter
   const { result: convertedHooks, warnings } = convertHooksForCursor(claudeStyleHooks);
 
-  // Merge: copy existing hooks first, then overlay GSD hooks (GSD wins on collision)
-  const mergedHooks = { ...existingHooks, ...convertedHooks };
+  // Merge: copy existing hooks first, then append GSD hooks (preserves user hooks)
+  const mergedHooks = {
+    version: convertedHooks.version || existingHooks.version || 1,
+    hooks: {}
+  };
+
+  // Copy all existing hook events
+  if (existingHooks.hooks) {
+    for (const [eventType, hooks] of Object.entries(existingHooks.hooks)) {
+      mergedHooks.hooks[eventType] = [...hooks];
+    }
+  }
+
+  // Append GSD hooks to each event (or create event if it doesn't exist)
+  if (convertedHooks.hooks) {
+    for (const [eventType, hooks] of Object.entries(convertedHooks.hooks)) {
+      if (!mergedHooks.hooks[eventType]) {
+        mergedHooks.hooks[eventType] = [];
+      }
+      mergedHooks.hooks[eventType].push(...hooks);
+    }
+  }
 
   // Write merged hooks.json
   fs.writeFileSync(hooksPath, JSON.stringify(mergedHooks, null, 2) + '\n');

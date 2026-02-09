@@ -77,7 +77,18 @@ skipped: 0
   reason: "User reported: yes, but cursor dont see commands like this, it shoudl be in commands folder, does it belong to this phase?"
   severity: major
   test: 2
-  root_cause: ""
-  artifacts: []
-  missing: []
-  debug_session: ""
+  root_cause: "Commands installed to .cursor/rules/gsd/ as .mdc files, but Cursor discovers slash commands from .cursor/commands/ as .md files. Rules and commands are fundamentally different - commands are manually invoked via / prefix, rules are auto-applied background context."
+  artifacts:
+    - path: "bin/install.js"
+      issue: "installCursorRules() uses wrong directory (rules/gsd instead of commands/gsd) and wrong format (.mdc instead of .md)"
+    - path: "bin/install.js"
+      issue: "uninstall() references rules/gsd for Cursor cleanup - should be commands/gsd"
+    - path: "bin/install.js"
+      issue: "writeManifest() tracks rules/gsd/ for Cursor - should track commands/gsd/"
+  missing:
+    - "Rename installCursorRules to installCursorCommands"
+    - "Change destination to .cursor/commands/gsd/"
+    - "Keep files as .md, remove .mdc conversion"
+    - "Update uninstall to remove commands/gsd instead of rules/gsd"
+    - "Update manifest to track commands/gsd instead of rules/gsd"
+  debug_session: ".planning/debug/cursor-commands-not-discovered.md"

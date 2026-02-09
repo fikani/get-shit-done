@@ -76,16 +76,16 @@ describe('Cursor local install creates correct directory structure', () => {
     expect(hooks).toBeDefined();
   });
 
-  test('creates rules/gsd/ directory with .mdc files', () => {
+  test('creates commands/gsd/ directory with .md files', () => {
     runInstall(tempDir, ['--cursor', '--local']);
 
-    const rulesDir = path.join(tempDir, '.cursor', 'rules', 'gsd');
-    expect(fs.existsSync(rulesDir)).toBe(true);
+    const commandsDir = path.join(tempDir, '.cursor', 'commands', 'gsd');
+    expect(fs.existsSync(commandsDir)).toBe(true);
 
-    // Check for .mdc files
-    const files = fs.readdirSync(rulesDir, { recursive: true });
-    const mdcFiles = files.filter(f => f.endsWith && f.endsWith('.mdc'));
-    expect(mdcFiles.length).toBeGreaterThan(0);
+    // Check for .md files
+    const files = fs.readdirSync(commandsDir, { recursive: true });
+    const mdFiles = files.filter(f => f.endsWith && f.endsWith('.md'));
+    expect(mdFiles.length).toBeGreaterThan(0);
   });
 
   test('creates agents/ directory with gsd-*.md files', () => {
@@ -133,7 +133,7 @@ describe('Cursor local install creates correct directory structure', () => {
   });
 });
 
-describe('Cursor install converts commands to .mdc rules', () => {
+describe('Cursor install places commands as .md files', () => {
   let tempDir;
 
   beforeEach(() => {
@@ -146,10 +146,10 @@ describe('Cursor install converts commands to .mdc rules', () => {
     }
   });
 
-  test('converts commands to .mdc extension', () => {
+  test('commands keep .md extension', () => {
     runInstall(tempDir, ['--cursor', '--local']);
 
-    const rulesDir = path.join(tempDir, '.cursor', 'rules', 'gsd');
+    const commandsDir = path.join(tempDir, '.cursor', 'commands', 'gsd');
 
     // Find all files recursively
     function getAllFiles(dir, fileList = []) {
@@ -165,75 +165,70 @@ describe('Cursor install converts commands to .mdc rules', () => {
       return fileList;
     }
 
-    const allFiles = getAllFiles(rulesDir);
-    const mdcFiles = allFiles.filter(f => f.endsWith('.mdc'));
+    const allFiles = getAllFiles(commandsDir);
     const mdFiles = allFiles.filter(f => f.endsWith('.md'));
+    const mdcFiles = allFiles.filter(f => f.endsWith('.mdc'));
 
-    expect(mdcFiles.length).toBeGreaterThan(0);
-    expect(mdFiles.length).toBe(0); // No .md files should remain
+    expect(mdFiles.length).toBeGreaterThan(0);
+    expect(mdcFiles.length).toBe(0); // No .mdc files should exist
   });
 
-  test('converted .mdc files have .cursor/ paths', () => {
+  test('command files have .cursor/ paths', () => {
     runInstall(tempDir, ['--cursor', '--local']);
 
-    const rulesDir = path.join(tempDir, '.cursor', 'rules', 'gsd');
+    const commandsDir = path.join(tempDir, '.cursor', 'commands', 'gsd');
 
-    // Find a .mdc file and check its content
-    function findFirstMdcFile(dir) {
+    // Find a .md file and check its content
+    function findFirstMdFile(dir) {
       const files = fs.readdirSync(dir);
       for (const file of files) {
         const filePath = path.join(dir, file);
         if (fs.statSync(filePath).isDirectory()) {
-          const found = findFirstMdcFile(filePath);
+          const found = findFirstMdFile(filePath);
           if (found) return found;
-        } else if (file.endsWith('.mdc')) {
+        } else if (file.endsWith('.md')) {
           return filePath;
         }
       }
       return null;
     }
 
-    const mdcFile = findFirstMdcFile(rulesDir);
-    expect(mdcFile).not.toBeNull();
+    const mdFile = findFirstMdFile(commandsDir);
+    expect(mdFile).not.toBeNull();
 
-    const content = fs.readFileSync(mdcFile, 'utf8');
+    const content = fs.readFileSync(mdFile, 'utf8');
     expect(content).toContain('.cursor/');
     expect(content).not.toContain('.claude/');
   });
 
-  test('converted .mdc files have Cursor frontmatter format', () => {
+  test('command files have proper content format', () => {
     runInstall(tempDir, ['--cursor', '--local']);
 
-    const rulesDir = path.join(tempDir, '.cursor', 'rules', 'gsd');
+    const commandsDir = path.join(tempDir, '.cursor', 'commands', 'gsd');
 
-    // Find a .mdc file and check its frontmatter
-    function findFirstMdcFile(dir) {
+    // Find a .md file and check its content
+    function findFirstMdFile(dir) {
       const files = fs.readdirSync(dir);
       for (const file of files) {
         const filePath = path.join(dir, file);
         if (fs.statSync(filePath).isDirectory()) {
-          const found = findFirstMdcFile(filePath);
+          const found = findFirstMdFile(filePath);
           if (found) return found;
-        } else if (file.endsWith('.mdc')) {
+        } else if (file.endsWith('.md')) {
           return filePath;
         }
       }
       return null;
     }
 
-    const mdcFile = findFirstMdcFile(rulesDir);
-    expect(mdcFile).not.toBeNull();
+    const mdFile = findFirstMdFile(commandsDir);
+    expect(mdFile).not.toBeNull();
 
-    const content = fs.readFileSync(mdcFile, 'utf8');
+    const content = fs.readFileSync(mdFile, 'utf8');
 
-    // Check for Cursor .mdc frontmatter fields
-    if (content.startsWith('---')) {
-      expect(content).toMatch(/description:/);
-      // Should NOT have Claude-specific fields
-      expect(content).not.toMatch(/^name:/m);
-      expect(content).not.toMatch(/^color:/m);
-      expect(content).not.toMatch(/^tools:/m);
-    }
+    // Commands should have content and not contain .claude/ paths
+    expect(content.length).toBeGreaterThan(0);
+    expect(content).not.toContain('~/.claude/');
   });
 });
 
@@ -401,17 +396,17 @@ describe('Cursor uninstall removes GSD files', () => {
     }
   });
 
-  test('removes rules/gsd/ directory', () => {
+  test('removes commands/gsd/ directory', () => {
     // Install
     runInstall(tempDir, ['--cursor', '--local']);
 
-    const rulesGsdDir = path.join(tempDir, '.cursor', 'rules', 'gsd');
-    expect(fs.existsSync(rulesGsdDir)).toBe(true);
+    const commandsGsdDir = path.join(tempDir, '.cursor', 'commands', 'gsd');
+    expect(fs.existsSync(commandsGsdDir)).toBe(true);
 
     // Uninstall
     runInstall(tempDir, ['--cursor', '--local', '--uninstall']);
 
-    expect(fs.existsSync(rulesGsdDir)).toBe(false);
+    expect(fs.existsSync(commandsGsdDir)).toBe(false);
   });
 
   test('removes extensions/gsd/ directory', () => {
@@ -487,18 +482,21 @@ describe('Cursor uninstall preserves user content', () => {
   });
 
   test('preserves user rules', () => {
-    // Install
-    runInstall(tempDir, ['--cursor', '--local']);
-
-    // Create user rule
+    // Create user rule BEFORE install
     const rulesDir = path.join(tempDir, '.cursor', 'rules');
     fs.mkdirSync(rulesDir, { recursive: true });
     fs.writeFileSync(path.join(rulesDir, 'my-rule.mdc'), 'User rule content');
 
+    // Install
+    runInstall(tempDir, ['--cursor', '--local']);
+
+    // User rule should still exist after install (GSD uses commands/ not rules/)
+    expect(fs.existsSync(path.join(rulesDir, 'my-rule.mdc'))).toBe(true);
+
     // Uninstall
     runInstall(tempDir, ['--cursor', '--local', '--uninstall']);
 
-    // User rule should still exist
+    // User rule should still exist after uninstall
     expect(fs.existsSync(path.join(rulesDir, 'my-rule.mdc'))).toBe(true);
   });
 
@@ -624,7 +622,7 @@ describe('--all flag includes Cursor runtime', () => {
 
     // Verify Cursor-specific structure
     expect(fs.existsSync(path.join(cursorDir, 'hooks.json'))).toBe(true);
-    expect(fs.existsSync(path.join(cursorDir, 'rules', 'gsd'))).toBe(true);
+    expect(fs.existsSync(path.join(cursorDir, 'commands', 'gsd'))).toBe(true);
     expect(fs.existsSync(path.join(cursorDir, 'extensions', 'gsd'))).toBe(true);
     expect(fs.existsSync(path.join(cursorDir, 'agents'))).toBe(true);
   });

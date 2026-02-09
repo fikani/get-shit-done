@@ -844,12 +844,12 @@ function uninstall(isGlobal, runtime = 'claude') {
       console.log(`  ${green}✓${reset} Removed GSD commands from command/`);
     }
   } else if (isCursor) {
-    // Cursor: remove rules/gsd/ directory (converted commands)
-    const rulesDest = path.join(targetDir, 'rules', 'gsd');
-    if (fs.existsSync(rulesDest)) {
-      fs.rmSync(rulesDest, { recursive: true });
+    // Cursor: remove commands/gsd/ directory
+    const commandsDest = path.join(targetDir, 'commands', 'gsd');
+    if (fs.existsSync(commandsDest)) {
+      fs.rmSync(commandsDest, { recursive: true });
       removedCount++;
-      console.log(`  ${green}✓${reset} Removed rules/gsd/`);
+      console.log(`  ${green}✓${reset} Removed commands/gsd/`);
     }
     // Cursor: remove extensions/gsd/ directory (core files)
     const extensionsDest = path.join(targetDir, 'extensions', 'gsd');
@@ -1322,12 +1322,12 @@ function writeManifest(configDir, runtime = 'claude') {
       }
     }
 
-    // Track rules/gsd/ instead of commands/gsd/
-    const rulesDir = path.join(configDir, 'rules', 'gsd');
-    if (fs.existsSync(rulesDir)) {
-      const ruleHashes = generateManifest(rulesDir);
-      for (const [rel, hash] of Object.entries(ruleHashes)) {
-        manifest.files['rules/gsd/' + rel] = hash;
+    // Track commands/gsd/ for Cursor
+    const commandsDir = path.join(configDir, 'commands', 'gsd');
+    if (fs.existsSync(commandsDir)) {
+      const cmdHashes = generateManifest(commandsDir);
+      for (const [rel, hash] of Object.entries(cmdHashes)) {
+        manifest.files['commands/gsd/' + rel] = hash;
       }
     }
   } else {
@@ -1521,13 +1521,13 @@ function installCursorHooks(targetDir, pathPrefix, runtime) {
 }
 
 /**
- * Install Cursor rules from commands/gsd/
+ * Install Cursor commands from commands/gsd/
  */
-function installCursorRules(targetDir, pathPrefix, runtime) {
+function installCursorCommands(targetDir, pathPrefix, runtime) {
   const src = path.join(__dirname, '..', 'commands', 'gsd');
-  const dest = path.join(targetDir, 'rules', 'gsd');
+  const dest = path.join(targetDir, 'commands', 'gsd');
 
-  // Clean existing rules/gsd/ before copy (remove orphaned files)
+  // Clean existing commands/gsd/ before copy (remove orphaned files)
   if (fs.existsSync(dest)) {
     fs.rmSync(dest, { recursive: true, force: true });
   }
@@ -1546,21 +1546,20 @@ function installCursorRules(targetDir, pathPrefix, runtime) {
         processDir(srcPath, destPath);
       } else if (entry.isFile()) {
         if (entry.name.endsWith('.md')) {
-          // Convert .md to .mdc using Phase 1 converter
+          // Process .md files for commands (keep as .md, don't convert to .mdc)
           let content = fs.readFileSync(srcPath, 'utf8');
 
           // Replace paths
           content = content.replace(/~\/\.claude\//g, pathPrefix);
 
-          // Convert to rule format
-          content = convertCommandForCursor(content);
+          // Update paths and tool references in body text
+          content = updatePathsForCursor(content);
 
           // Process attribution
           content = processAttributionForCursor(content);
 
-          // Write as .mdc
-          const mdcPath = destPath.replace(/\.md$/, '.mdc');
-          fs.writeFileSync(mdcPath, content);
+          // Write as .md (commands use .md, not .mdc)
+          fs.writeFileSync(destPath, content);
         } else {
           // Copy non-.md files as-is
           fs.copyFileSync(srcPath, destPath);
@@ -1571,8 +1570,8 @@ function installCursorRules(targetDir, pathPrefix, runtime) {
 
   processDir(src, dest);
 
-  const ruleCount = countFiles(dest, '.mdc');
-  console.log(`  ${green}✓${reset} Installed ${ruleCount} rules to rules/gsd/`);
+  const count = countFiles(dest, '.md');
+  console.log(`  ${green}✓${reset} Installed ${count} commands to commands/gsd/`);
 }
 
 /**
@@ -1744,10 +1743,10 @@ function install(isGlobal, runtime = 'claude') {
     }
 
     try {
-      installCursorRules(targetDir, pathPrefix, runtime);
+      installCursorCommands(targetDir, pathPrefix, runtime);
     } catch (e) {
-      console.error(`  ${yellow}Failed to install rules:${reset} ${e.message}`);
-      failures.push('rules/gsd');
+      console.error(`  ${yellow}Failed to install commands:${reset} ${e.message}`);
+      failures.push('commands/gsd');
     }
 
     try {

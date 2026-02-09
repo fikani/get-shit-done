@@ -1307,22 +1307,48 @@ function generateManifest(dir, baseDir) {
 /**
  * Write file manifest after installation for future modification detection
  */
-function writeManifest(configDir) {
-  const gsdDir = path.join(configDir, 'get-shit-done');
-  const commandsDir = path.join(configDir, 'commands', 'gsd');
-  const agentsDir = path.join(configDir, 'agents');
+function writeManifest(configDir, runtime = 'claude') {
   const manifest = { version: pkg.version, timestamp: new Date().toISOString(), files: {} };
 
-  const gsdHashes = generateManifest(gsdDir);
-  for (const [rel, hash] of Object.entries(gsdHashes)) {
-    manifest.files['get-shit-done/' + rel] = hash;
-  }
-  if (fs.existsSync(commandsDir)) {
-    const cmdHashes = generateManifest(commandsDir);
-    for (const [rel, hash] of Object.entries(cmdHashes)) {
-      manifest.files['commands/gsd/' + rel] = hash;
+  if (runtime === 'cursor') {
+    // Track extensions/gsd/ instead of get-shit-done/
+    const extDir = path.join(configDir, 'extensions', 'gsd');
+    if (fs.existsSync(extDir)) {
+      const extHashes = generateManifest(extDir);
+      for (const [rel, hash] of Object.entries(extHashes)) {
+        manifest.files['extensions/gsd/' + rel] = hash;
+      }
+    }
+
+    // Track rules/gsd/ instead of commands/gsd/
+    const rulesDir = path.join(configDir, 'rules', 'gsd');
+    if (fs.existsSync(rulesDir)) {
+      const ruleHashes = generateManifest(rulesDir);
+      for (const [rel, hash] of Object.entries(ruleHashes)) {
+        manifest.files['rules/gsd/' + rel] = hash;
+      }
+    }
+  } else {
+    // Claude, OpenCode, Gemini: track get-shit-done/ and commands/gsd/
+    const gsdDir = path.join(configDir, 'get-shit-done');
+    if (fs.existsSync(gsdDir)) {
+      const gsdHashes = generateManifest(gsdDir);
+      for (const [rel, hash] of Object.entries(gsdHashes)) {
+        manifest.files['get-shit-done/' + rel] = hash;
+      }
+    }
+
+    const commandsDir = path.join(configDir, 'commands', 'gsd');
+    if (fs.existsSync(commandsDir)) {
+      const cmdHashes = generateManifest(commandsDir);
+      for (const [rel, hash] of Object.entries(cmdHashes)) {
+        manifest.files['commands/gsd/' + rel] = hash;
+      }
     }
   }
+
+  // Track agents/ for all runtimes (same structure)
+  const agentsDir = path.join(configDir, 'agents');
   if (fs.existsSync(agentsDir)) {
     for (const file of fs.readdirSync(agentsDir)) {
       if (file.startsWith('gsd-') && file.endsWith('.md')) {
@@ -1719,7 +1745,7 @@ function install(isGlobal, runtime = 'claude') {
     }
 
     // Write file manifest for future modification detection
-    writeManifest(targetDir);
+    writeManifest(targetDir, 'cursor');
     console.log(`  ${green}✓${reset} Wrote file manifest (${MANIFEST_NAME})`);
 
     // Report any backed-up local patches
@@ -1914,7 +1940,7 @@ function install(isGlobal, runtime = 'claude') {
   }
 
   // Write file manifest for future modification detection
-  writeManifest(targetDir);
+  writeManifest(targetDir, runtime);
   console.log(`  ${green}✓${reset} Wrote file manifest (${MANIFEST_NAME})`);
 
   // Report any backed-up local patches
@@ -1930,6 +1956,7 @@ function finishInstall(settingsPath, settings, statuslineCommand, shouldInstallS
   const isOpencode = runtime === 'opencode';
   const isCursor = runtime === 'cursor';
 
+  // Skip statusline for OpenCode (uses themes) and Cursor (no statusline support)
   if (shouldInstallStatusline && !isOpencode && !isCursor) {
     settings.statusLine = {
       type: 'command',
@@ -1939,7 +1966,8 @@ function finishInstall(settingsPath, settings, statuslineCommand, shouldInstallS
   }
 
   // Write settings only for non-Cursor runtimes (Cursor uses hooks.json)
-  if (!isCursor) {
+  // Guard against null settingsPath for Cursor
+  if (settingsPath && !isCursor) {
     writeSettings(settingsPath, settings);
   }
 
@@ -1953,6 +1981,7 @@ function finishInstall(settingsPath, settings, statuslineCommand, shouldInstallS
   if (runtime === 'gemini') program = 'Gemini';
   if (runtime === 'cursor') program = 'Cursor CLI';
 
+  // Cursor and Claude use /gsd:help, OpenCode uses /gsd-help
   const command = isOpencode ? '/gsd-help' : '/gsd:help';
   console.log(`
   ${green}Done!${reset} Launch ${program} and run ${cyan}${command}${reset}.
@@ -2107,22 +2136,29 @@ function promptLocation(runtimes) {
 function installAllRuntimes(runtimes, isGlobal, isInteractive) {
   const results = [];
 
+  // Install each runtime with try/catch for fail-open behavior
   for (const runtime of runtimes) {
-    const result = install(isGlobal, runtime);
-    results.push(result);
+    try {
+      const result = install(isGlobal, runtime);
+      results.push(result);
+    } catch (error) {
+      console.error(`  ${yellow}!${reset} Failed to install to ${runtime}: ${error.message}`);
+      // Continue with other runtimes
+    }
   }
 
-  // Handle statusline for Claude & Gemini (OpenCode uses themes)
+  // Handle statusline for Claude & Gemini (OpenCode uses themes, Cursor uses hooks.json)
   const claudeResult = results.find(r => r.runtime === 'claude');
   const geminiResult = results.find(r => r.runtime === 'gemini');
+  const cursorResult = results.find(r => r.runtime === 'cursor');
 
   // Logic: if both are present, ask once if interactive? Or ask for each?
   // Simpler: Ask once and apply to both if applicable.
-  
+
   if (claudeResult || geminiResult) {
     // Use whichever settings exist to check for existing statusline
     const primaryResult = claudeResult || geminiResult;
-    
+
     handleStatusline(primaryResult.settings, isInteractive, (shouldInstallStatusline) => {
       if (claudeResult) {
         finishInstall(claudeResult.settingsPath, claudeResult.settings, claudeResult.statuslineCommand, shouldInstallStatusline, 'claude');
@@ -2130,16 +2166,26 @@ function installAllRuntimes(runtimes, isGlobal, isInteractive) {
       if (geminiResult) {
          finishInstall(geminiResult.settingsPath, geminiResult.settings, geminiResult.statuslineCommand, shouldInstallStatusline, 'gemini');
       }
-      
+
       const opencodeResult = results.find(r => r.runtime === 'opencode');
       if (opencodeResult) {
         finishInstall(opencodeResult.settingsPath, opencodeResult.settings, opencodeResult.statuslineCommand, false, 'opencode');
       }
+
+      // Cursor: no statusline, call finishInstall directly
+      if (cursorResult) {
+        finishInstall(cursorResult.settingsPath, cursorResult.settings, cursorResult.statuslineCommand, false, 'cursor');
+      }
     });
   } else {
-    // Only OpenCode
-    const opencodeResult = results[0];
-    finishInstall(opencodeResult.settingsPath, opencodeResult.settings, opencodeResult.statuslineCommand, false, 'opencode');
+    // Only OpenCode and/or Cursor
+    const opencodeResult = results.find(r => r.runtime === 'opencode');
+    if (opencodeResult) {
+      finishInstall(opencodeResult.settingsPath, opencodeResult.settings, opencodeResult.statuslineCommand, false, 'opencode');
+    }
+    if (cursorResult) {
+      finishInstall(cursorResult.settingsPath, cursorResult.settings, cursorResult.statuslineCommand, false, 'cursor');
+    }
   }
 }
 

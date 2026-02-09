@@ -11,30 +11,31 @@ See: .planning/PROJECT.md (updated 2026-02-09)
 ## Current Position
 
 Phase: 2 of 4 (Cursor Runtime Installation)
-Plan: 3 of 3 in current phase
+Plan: 4 of 4 in current phase
 Status: Completed
-Last activity: 2026-02-09 — Completed 02-03 (Cursor Install Integration Tests)
+Last activity: 2026-02-09 — Completed 02-04 (Cursor Command Discovery Fix)
 
-Progress: [██████░░░░] 60%
+Progress: [██████░░░░] 65%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 6
-- Average duration: ~4 minutes
-- Total execution time: 0.43 hours
+- Total plans completed: 7
+- Average duration: ~4.3 minutes
+- Total execution time: 0.51 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01 | 3 | ~12 min | ~4 min |
-| 02 | 3 | ~14 min | ~4.7 min |
+| 02 | 4 | ~19 min | ~4.7 min |
 
 **Recent Trend:**
 - 02-01: Cursor Runtime Installation — 4m
 - 02-02: Multi-Runtime Orchestration and Cursor Uninstall — 2m 58s
 - 02-03: Cursor Install Integration Tests — 6m 36s
+- 02-04: Cursor Command Discovery Fix — 4m 47s
 
 *Updated after each plan completion*
 
@@ -65,6 +66,8 @@ Recent decisions affecting current work:
 - Integration test strategy (02-03): Use execFileSync (not execSync) to prevent shell injection, test via child process
 - Test isolation pattern (02-03): Temporary directories with crypto random names for parallel test execution
 - Agent path handling (02-03): Agents reference .planning/ not runtime directories - no path conversion needed
+- Commands vs rules distinction (02-04): Commands (.md in commands/) are manually invoked via /, rules (.mdc in rules/) auto-apply as context
+- Command processing pipeline (02-04): Commands don't need .mdc conversion, only path/attribution processing (not rule-specific transforms)
 
 ### Pending Todos
 
@@ -83,8 +86,8 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-09
-Stopped at: Completed 02-03-PLAN.md (Cursor Install Integration Tests)
+Stopped at: Completed 02-04-PLAN.md (Cursor Command Discovery Fix - Gap Closure)
 Resume file: None
 
 ---
-*Next action:* Phase 2 complete - all 3 plans finished. Ready for Phase 3 or additional work as needed.
+*Next action:* Phase 2 complete - all 4 plans finished (including gap closure). Ready to re-run UAT or proceed to Phase 3.

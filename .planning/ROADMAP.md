@@ -27,10 +27,12 @@ This roadmap adapts Get Shit Done (GSD) for native Cursor CLI integration by ext
   4. Converted hooks execute successfully and pass validation tests from all deployment locations
   5. Attribution handling respects Cursor's native Co-Authored-By without double attribution
 
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 01-01: TBD during phase planning
+- [ ] 01-01-PLAN.md -- Hooks converter + tool name mapper (TDD)
+- [ ] 01-02-PLAN.md -- Rules converter + path resolver (TDD)
+- [ ] 01-03-PLAN.md -- Attribution handler + converter index API + integration tests
 
 ### Phase 2: Cursor Runtime Installation
 **Goal**: Users can install GSD to Cursor CLI using native .cursor/ directory structure
@@ -95,7 +97,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Format Conversion Foundation | 0/TBD | Not started | - |
+| 1. Format Conversion Foundation | 0/3 | Planned | - |
 | 2. Cursor Runtime Installation | 0/TBD | Not started | - |
 | 3. Workflow Integration | 0/TBD | Not started | - |
 | 4. Verification & Documentation | 0/TBD | Not started | - |

@@ -801,6 +801,7 @@ function cleanupOrphanedHooks(settings) {
  */
 function uninstall(isGlobal, runtime = 'claude') {
   const isOpencode = runtime === 'opencode';
+  const isCursor = runtime === 'cursor';
   const dirName = getDirName(runtime);
 
   // Get the target directory based on runtime and install type
@@ -815,6 +816,7 @@ function uninstall(isGlobal, runtime = 'claude') {
   let runtimeLabel = 'Claude Code';
   if (runtime === 'opencode') runtimeLabel = 'OpenCode';
   if (runtime === 'gemini') runtimeLabel = 'Gemini';
+  if (runtime === 'cursor') runtimeLabel = 'Cursor CLI';
 
   console.log(`  Uninstalling GSD from ${cyan}${runtimeLabel}${reset} at ${cyan}${locationLabel}${reset}\n`);
 
@@ -841,6 +843,21 @@ function uninstall(isGlobal, runtime = 'claude') {
       }
       console.log(`  ${green}✓${reset} Removed GSD commands from command/`);
     }
+  } else if (isCursor) {
+    // Cursor: remove rules/gsd/ directory (converted commands)
+    const rulesDest = path.join(targetDir, 'rules', 'gsd');
+    if (fs.existsSync(rulesDest)) {
+      fs.rmSync(rulesDest, { recursive: true });
+      removedCount++;
+      console.log(`  ${green}✓${reset} Removed rules/gsd/`);
+    }
+    // Cursor: remove extensions/gsd/ directory (core files)
+    const extensionsDest = path.join(targetDir, 'extensions', 'gsd');
+    if (fs.existsSync(extensionsDest)) {
+      fs.rmSync(extensionsDest, { recursive: true });
+      removedCount++;
+      console.log(`  ${green}✓${reset} Removed extensions/gsd/`);
+    }
   } else {
     // Claude Code & Gemini: remove commands/gsd/ directory
     const gsdCommandsDir = path.join(targetDir, 'commands', 'gsd');
@@ -851,12 +868,14 @@ function uninstall(isGlobal, runtime = 'claude') {
     }
   }
 
-  // 2. Remove get-shit-done directory
-  const gsdDir = path.join(targetDir, 'get-shit-done');
-  if (fs.existsSync(gsdDir)) {
-    fs.rmSync(gsdDir, { recursive: true });
-    removedCount++;
-    console.log(`  ${green}✓${reset} Removed get-shit-done/`);
+  // 2. Remove get-shit-done directory (not used by Cursor - uses extensions/gsd)
+  if (!isCursor) {
+    const gsdDir = path.join(targetDir, 'get-shit-done');
+    if (fs.existsSync(gsdDir)) {
+      fs.rmSync(gsdDir, { recursive: true });
+      removedCount++;
+      console.log(`  ${green}✓${reset} Removed get-shit-done/`);
+    }
   }
 
   // 3. Remove GSD agents (gsd-*.md files only)
@@ -879,7 +898,10 @@ function uninstall(isGlobal, runtime = 'claude') {
   // 4. Remove GSD hooks
   const hooksDir = path.join(targetDir, 'hooks');
   if (fs.existsSync(hooksDir)) {
-    const gsdHooks = ['gsd-statusline.js', 'gsd-check-update.js', 'gsd-check-update.sh'];
+    // Cursor only has gsd-check-update.js (no statusline)
+    const gsdHooks = isCursor
+      ? ['gsd-check-update.js']
+      : ['gsd-statusline.js', 'gsd-check-update.js', 'gsd-check-update.sh'];
     let hookCount = 0;
     for (const hook of gsdHooks) {
       const hookPath = path.join(hooksDir, hook);
@@ -894,50 +916,93 @@ function uninstall(isGlobal, runtime = 'claude') {
     }
   }
 
-  // 5. Clean up settings.json (remove GSD hooks and statusline)
-  const settingsPath = path.join(targetDir, 'settings.json');
-  if (fs.existsSync(settingsPath)) {
-    let settings = readSettings(settingsPath);
-    let settingsModified = false;
+  // 5. Clean up settings.json (remove GSD hooks and statusline) - skip for Cursor
+  if (!isCursor) {
+    const settingsPath = path.join(targetDir, 'settings.json');
+    if (fs.existsSync(settingsPath)) {
+      let settings = readSettings(settingsPath);
+      let settingsModified = false;
 
-    // Remove GSD statusline if it references our hook
-    if (settings.statusLine && settings.statusLine.command &&
-        settings.statusLine.command.includes('gsd-statusline')) {
-      delete settings.statusLine;
-      settingsModified = true;
-      console.log(`  ${green}✓${reset} Removed GSD statusline from settings`);
-    }
-
-    // Remove GSD hooks from SessionStart
-    if (settings.hooks && settings.hooks.SessionStart) {
-      const before = settings.hooks.SessionStart.length;
-      settings.hooks.SessionStart = settings.hooks.SessionStart.filter(entry => {
-        if (entry.hooks && Array.isArray(entry.hooks)) {
-          // Filter out GSD hooks
-          const hasGsdHook = entry.hooks.some(h =>
-            h.command && (h.command.includes('gsd-check-update') || h.command.includes('gsd-statusline'))
-          );
-          return !hasGsdHook;
-        }
-        return true;
-      });
-      if (settings.hooks.SessionStart.length < before) {
+      // Remove GSD statusline if it references our hook
+      if (settings.statusLine && settings.statusLine.command &&
+          settings.statusLine.command.includes('gsd-statusline')) {
+        delete settings.statusLine;
         settingsModified = true;
-        console.log(`  ${green}✓${reset} Removed GSD hooks from settings`);
+        console.log(`  ${green}✓${reset} Removed GSD statusline from settings`);
       }
-      // Clean up empty array
-      if (settings.hooks.SessionStart.length === 0) {
-        delete settings.hooks.SessionStart;
+
+      // Remove GSD hooks from SessionStart
+      if (settings.hooks && settings.hooks.SessionStart) {
+        const before = settings.hooks.SessionStart.length;
+        settings.hooks.SessionStart = settings.hooks.SessionStart.filter(entry => {
+          if (entry.hooks && Array.isArray(entry.hooks)) {
+            // Filter out GSD hooks
+            const hasGsdHook = entry.hooks.some(h =>
+              h.command && (h.command.includes('gsd-check-update') || h.command.includes('gsd-statusline'))
+            );
+            return !hasGsdHook;
+          }
+          return true;
+        });
+        if (settings.hooks.SessionStart.length < before) {
+          settingsModified = true;
+          console.log(`  ${green}✓${reset} Removed GSD hooks from settings`);
+        }
+        // Clean up empty array
+        if (settings.hooks.SessionStart.length === 0) {
+          delete settings.hooks.SessionStart;
+        }
+        // Clean up empty hooks object
+        if (Object.keys(settings.hooks).length === 0) {
+          delete settings.hooks;
+        }
       }
-      // Clean up empty hooks object
-      if (Object.keys(settings.hooks).length === 0) {
-        delete settings.hooks;
+
+      if (settingsModified) {
+        writeSettings(settingsPath, settings);
+        removedCount++;
       }
     }
+  }
 
-    if (settingsModified) {
-      writeSettings(settingsPath, settings);
-      removedCount++;
+  // 5b. Clean up hooks.json for Cursor (remove GSD hook entries)
+  if (isCursor) {
+    const hooksPath = path.join(targetDir, 'hooks.json');
+    if (fs.existsSync(hooksPath)) {
+      try {
+        let hooksConfig = JSON.parse(fs.readFileSync(hooksPath, 'utf8'));
+        let hooksModified = false;
+
+        // Iterate over each event type in hooks.json
+        for (const eventType of Object.keys(hooksConfig)) {
+          if (Array.isArray(hooksConfig[eventType])) {
+            const before = hooksConfig[eventType].length;
+            // Filter out entries where command includes 'gsd-'
+            hooksConfig[eventType] = hooksConfig[eventType].filter(entry => {
+              if (entry && entry.command && entry.command.includes('gsd-')) {
+                return false; // Remove GSD hooks
+              }
+              return true;
+            });
+            if (hooksConfig[eventType].length < before) {
+              hooksModified = true;
+            }
+            // Remove empty event arrays
+            if (hooksConfig[eventType].length === 0) {
+              delete hooksConfig[eventType];
+            }
+          }
+        }
+
+        if (hooksModified) {
+          fs.writeFileSync(hooksPath, JSON.stringify(hooksConfig, null, 2) + '\n');
+          removedCount++;
+          console.log(`  ${green}✓${reset} Removed GSD hooks from hooks.json`);
+        }
+      } catch (e) {
+        // Ignore JSON parse errors
+        console.log(`  ${yellow}⚠${reset} Could not parse hooks.json - skipping cleanup`);
+      }
     }
   }
 
@@ -981,6 +1046,50 @@ function uninstall(isGlobal, runtime = 'claude') {
         // Ignore JSON parse errors
       }
     }
+  }
+
+  // 7. Clean up mcp.json (remove GSD-added MCP servers)
+  const mcpPath = path.join(targetDir, 'mcp.json');
+  if (fs.existsSync(mcpPath)) {
+    try {
+      let mcpConfig = JSON.parse(fs.readFileSync(mcpPath, 'utf8'));
+      let mcpModified = false;
+
+      // Remove ddg-search MCP server if present (GSD-added)
+      if (mcpConfig.mcpServers && mcpConfig.mcpServers['ddg-search']) {
+        delete mcpConfig.mcpServers['ddg-search'];
+        mcpModified = true;
+      }
+
+      // Clean up empty mcpServers object
+      if (mcpConfig.mcpServers && Object.keys(mcpConfig.mcpServers).length === 0) {
+        delete mcpConfig.mcpServers;
+      }
+
+      if (mcpModified) {
+        fs.writeFileSync(mcpPath, JSON.stringify(mcpConfig, null, 2) + '\n');
+        removedCount++;
+        console.log(`  ${green}✓${reset} Removed GSD MCP servers from mcp.json`);
+      }
+    } catch (e) {
+      // Ignore JSON parse errors
+    }
+  }
+
+  // 8. Remove manifest file
+  const manifestPath = path.join(targetDir, MANIFEST_NAME);
+  if (fs.existsSync(manifestPath)) {
+    fs.unlinkSync(manifestPath);
+    removedCount++;
+    console.log(`  ${green}✓${reset} Removed file manifest`);
+  }
+
+  // 9. Remove local patches directory
+  const patchesDir = path.join(targetDir, PATCHES_DIR_NAME);
+  if (fs.existsSync(patchesDir)) {
+    fs.rmSync(patchesDir, { recursive: true });
+    removedCount++;
+    console.log(`  ${green}✓${reset} Removed local patches directory`);
   }
 
   if (removedCount === 0) {

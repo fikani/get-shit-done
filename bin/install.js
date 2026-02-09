@@ -6,6 +6,16 @@ const os = require('os');
 const readline = require('readline');
 const crypto = require('crypto');
 
+// Phase 1 converters for Cursor format transformation
+const {
+  convertHooksForCursor,
+  convertCommandForCursor,
+  convertAgentForCursor,
+  processAttributionForCursor,
+  shouldSkipStatusline,
+  updatePathsForCursor
+} = require('../src/converters');
+
 // Colors
 const cyan = '\x1b[36m';
 const green = '\x1b[32m';
@@ -1283,9 +1293,251 @@ function reportLocalPatches(configDir) {
   return meta.files || [];
 }
 
+/**
+ * Install Cursor hooks.json with merge strategy
+ */
+function installCursorHooks(targetDir, pathPrefix, runtime) {
+  const hooksPath = path.join(targetDir, 'hooks.json');
+
+  // Read existing hooks.json if present (for merge)
+  let existingHooks = {};
+  if (fs.existsSync(hooksPath)) {
+    try {
+      existingHooks = JSON.parse(fs.readFileSync(hooksPath, 'utf8'));
+    } catch (e) {
+      console.log(`  ${yellow}Warning:${reset} Could not parse existing hooks.json, will overwrite`);
+    }
+  }
+
+  // Build Claude-style hooks object for SessionStart
+  const updateCheckCommand = pathPrefix.endsWith('/')
+    ? `node "${pathPrefix}hooks/gsd-check-update.js"`
+    : `node "${pathPrefix}/hooks/gsd-check-update.js"`;
+
+  const claudeStyleHooks = {
+    hooks: {
+      SessionStart: [
+        {
+          hooks: [
+            {
+              type: 'command',
+              command: updateCheckCommand
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  // Convert using Phase 1 converter
+  const { result: convertedHooks, warnings } = convertHooksForCursor(claudeStyleHooks);
+
+  // Merge: copy existing hooks first, then overlay GSD hooks (GSD wins on collision)
+  const mergedHooks = { ...existingHooks, ...convertedHooks };
+
+  // Write merged hooks.json
+  fs.writeFileSync(hooksPath, JSON.stringify(mergedHooks, null, 2) + '\n');
+  console.log(`  ${green}✓${reset} Configured hooks.json`);
+
+  // Log conversion warnings
+  if (warnings && warnings.length > 0) {
+    warnings.forEach(w => console.log(`  ${yellow}Warning:${reset} ${w}`));
+  }
+
+  // Copy hook scripts to .cursor/hooks/ directory
+  const hooksSrc = path.join(__dirname, '..', 'hooks', 'dist');
+  const hooksDest = path.join(targetDir, 'hooks');
+  fs.mkdirSync(hooksDest, { recursive: true });
+
+  // Copy ONLY gsd-check-update.js (skip gsd-statusline.js per shouldSkipStatusline)
+  const hookFiles = ['gsd-check-update.js'];
+  for (const hookFile of hookFiles) {
+    const srcFile = path.join(hooksSrc, hookFile);
+    if (fs.existsSync(srcFile)) {
+      fs.copyFileSync(srcFile, path.join(hooksDest, hookFile));
+    }
+  }
+  console.log(`  ${green}✓${reset} Installed hook scripts`);
+}
+
+/**
+ * Install Cursor rules from commands/gsd/
+ */
+function installCursorRules(targetDir, pathPrefix, runtime) {
+  const src = path.join(__dirname, '..', 'commands', 'gsd');
+  const dest = path.join(targetDir, 'rules', 'gsd');
+
+  // Clean existing rules/gsd/ before copy (remove orphaned files)
+  if (fs.existsSync(dest)) {
+    fs.rmSync(dest, { recursive: true, force: true });
+  }
+  fs.mkdirSync(dest, { recursive: true });
+
+  // Recursively process commands directory
+  function processDir(srcDir, destDir) {
+    const entries = fs.readdirSync(srcDir, { withFileTypes: true });
+
+    for (const entry of entries) {
+      const srcPath = path.join(srcDir, entry.name);
+      const destPath = path.join(destDir, entry.name);
+
+      if (entry.isDirectory()) {
+        fs.mkdirSync(destPath, { recursive: true });
+        processDir(srcPath, destPath);
+      } else if (entry.isFile()) {
+        if (entry.name.endsWith('.md')) {
+          // Convert .md to .mdc using Phase 1 converter
+          let content = fs.readFileSync(srcPath, 'utf8');
+
+          // Replace paths
+          content = content.replace(/~\/\.claude\//g, pathPrefix);
+
+          // Convert to rule format
+          content = convertCommandForCursor(content);
+
+          // Process attribution
+          content = processAttributionForCursor(content);
+
+          // Write as .mdc
+          const mdcPath = destPath.replace(/\.md$/, '.mdc');
+          fs.writeFileSync(mdcPath, content);
+        } else {
+          // Copy non-.md files as-is
+          fs.copyFileSync(srcPath, destPath);
+        }
+      }
+    }
+  }
+
+  processDir(src, dest);
+
+  const ruleCount = countFiles(dest, '.mdc');
+  console.log(`  ${green}✓${reset} Installed ${ruleCount} rules to rules/gsd/`);
+}
+
+/**
+ * Install Cursor agents
+ */
+function installCursorAgents(targetDir, pathPrefix, runtime) {
+  const src = path.join(__dirname, '..', 'agents');
+  const dest = path.join(targetDir, 'agents');
+
+  if (!fs.existsSync(src)) {
+    return;
+  }
+
+  fs.mkdirSync(dest, { recursive: true });
+
+  // Remove old gsd-*.md agents first
+  if (fs.existsSync(dest)) {
+    for (const file of fs.readdirSync(dest)) {
+      if (file.startsWith('gsd-') && file.endsWith('.md')) {
+        fs.unlinkSync(path.join(dest, file));
+      }
+    }
+  }
+
+  // Process each agent
+  const entries = fs.readdirSync(src, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.isFile() && entry.name.endsWith('.md')) {
+      let content = fs.readFileSync(path.join(src, entry.name), 'utf8');
+
+      // Replace paths
+      content = content.replace(/~\/\.claude\//g, pathPrefix);
+
+      // Convert agent format
+      content = convertAgentForCursor(content);
+
+      // Process attribution
+      content = processAttributionForCursor(content);
+
+      // Write to destination (keep .md extension for agents)
+      fs.writeFileSync(path.join(dest, entry.name), content);
+    }
+  }
+
+  console.log(`  ${green}✓${reset} Installed agents`);
+}
+
+/**
+ * Install Cursor extensions (core files)
+ */
+function installCursorExtensions(targetDir, pathPrefix, runtime) {
+  const src = path.join(__dirname, '..', 'get-shit-done');
+  const dest = path.join(targetDir, 'extensions', 'gsd');
+
+  // Clean existing extensions/gsd/ before copy
+  if (fs.existsSync(dest)) {
+    fs.rmSync(dest, { recursive: true, force: true });
+  }
+  fs.mkdirSync(dest, { recursive: true });
+
+  // Recursively copy all files
+  function copyDir(srcDir, destDir) {
+    const entries = fs.readdirSync(srcDir, { withFileTypes: true });
+
+    for (const entry of entries) {
+      const srcPath = path.join(srcDir, entry.name);
+      const destPath = path.join(destDir, entry.name);
+
+      if (entry.isDirectory()) {
+        fs.mkdirSync(destPath, { recursive: true });
+        copyDir(srcPath, destPath);
+      } else if (entry.isFile()) {
+        let content = fs.readFileSync(srcPath, 'utf8');
+
+        // For .md files: update paths and process attribution
+        if (entry.name.endsWith('.md')) {
+          content = content.replace(/~\/\.claude\//g, pathPrefix);
+          content = updatePathsForCursor(content);
+          content = processAttributionForCursor(content);
+        }
+
+        fs.writeFileSync(destPath, content);
+      }
+    }
+  }
+
+  copyDir(src, dest);
+
+  // Write VERSION file
+  fs.writeFileSync(path.join(dest, 'VERSION'), pkg.version);
+
+  // Copy CHANGELOG.md
+  const changelogSrc = path.join(__dirname, '..', 'CHANGELOG.md');
+  if (fs.existsSync(changelogSrc)) {
+    fs.copyFileSync(changelogSrc, path.join(dest, 'CHANGELOG.md'));
+  }
+
+  console.log(`  ${green}✓${reset} Installed extensions/gsd`);
+}
+
+/**
+ * Helper to count files with specific extension
+ */
+function countFiles(dir, ext) {
+  let count = 0;
+
+  function walk(d) {
+    const entries = fs.readdirSync(d, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        walk(path.join(d, entry.name));
+      } else if (entry.name.endsWith(ext)) {
+        count++;
+      }
+    }
+  }
+
+  walk(dir);
+  return count;
+}
+
 function install(isGlobal, runtime = 'claude') {
   const isOpencode = runtime === 'opencode';
   const isGemini = runtime === 'gemini';
+  const isCursor = runtime === 'cursor';
   const dirName = getDirName(runtime);
   const src = path.join(__dirname, '..');
 
@@ -1308,8 +1560,65 @@ function install(isGlobal, runtime = 'claude') {
   let runtimeLabel = 'Claude Code';
   if (isOpencode) runtimeLabel = 'OpenCode';
   if (isGemini) runtimeLabel = 'Gemini';
+  if (isCursor) runtimeLabel = 'Cursor CLI';
 
   console.log(`  Installing for ${cyan}${runtimeLabel}${reset} to ${cyan}${locationLabel}${reset}\n`);
+
+  // Cursor CLI has a different installation path - handle separately
+  if (isCursor) {
+    // Track installation failures
+    const failures = [];
+
+    // Save any locally modified GSD files before they get wiped
+    saveLocalPatches(targetDir);
+
+    // Clean up orphaned files from previous versions
+    cleanupOrphanedFiles(targetDir);
+
+    // Install Cursor-specific structure
+    try {
+      installCursorHooks(targetDir, pathPrefix, runtime);
+    } catch (e) {
+      console.error(`  ${yellow}Failed to install hooks:${reset} ${e.message}`);
+      failures.push('hooks.json');
+    }
+
+    try {
+      installCursorRules(targetDir, pathPrefix, runtime);
+    } catch (e) {
+      console.error(`  ${yellow}Failed to install rules:${reset} ${e.message}`);
+      failures.push('rules/gsd');
+    }
+
+    try {
+      installCursorAgents(targetDir, pathPrefix, runtime);
+    } catch (e) {
+      console.error(`  ${yellow}Failed to install agents:${reset} ${e.message}`);
+      failures.push('agents');
+    }
+
+    try {
+      installCursorExtensions(targetDir, pathPrefix, runtime);
+    } catch (e) {
+      console.error(`  ${yellow}Failed to install extensions:${reset} ${e.message}`);
+      failures.push('extensions/gsd');
+    }
+
+    if (failures.length > 0) {
+      console.error(`\n  ${yellow}Installation incomplete!${reset} Failed: ${failures.join(', ')}`);
+      process.exit(1);
+    }
+
+    // Write file manifest for future modification detection
+    writeManifest(targetDir);
+    console.log(`  ${green}✓${reset} Wrote file manifest (${MANIFEST_NAME})`);
+
+    // Report any backed-up local patches
+    reportLocalPatches(targetDir);
+
+    // Return without settingsPath since Cursor uses hooks.json
+    return { settingsPath: null, settings: {}, statuslineCommand: null, runtime: 'cursor' };
+  }
 
   // Track installation failures
   const failures = [];
@@ -1469,8 +1778,8 @@ function install(isGlobal, runtime = 'claude') {
     }
   }
 
-  // Configure SessionStart hook for update checking (skip for opencode)
-  if (!isOpencode) {
+  // Configure SessionStart hook for update checking (skip for opencode and cursor)
+  if (!isOpencode && !isCursor) {
     if (!settings.hooks) {
       settings.hooks = {};
     }
@@ -1510,8 +1819,9 @@ function install(isGlobal, runtime = 'claude') {
  */
 function finishInstall(settingsPath, settings, statuslineCommand, shouldInstallStatusline, runtime = 'claude') {
   const isOpencode = runtime === 'opencode';
+  const isCursor = runtime === 'cursor';
 
-  if (shouldInstallStatusline && !isOpencode) {
+  if (shouldInstallStatusline && !isOpencode && !isCursor) {
     settings.statusLine = {
       type: 'command',
       command: statuslineCommand
@@ -1519,8 +1829,10 @@ function finishInstall(settingsPath, settings, statuslineCommand, shouldInstallS
     console.log(`  ${green}✓${reset} Configured statusline`);
   }
 
-  // Always write settings
-  writeSettings(settingsPath, settings);
+  // Write settings only for non-Cursor runtimes (Cursor uses hooks.json)
+  if (!isCursor) {
+    writeSettings(settingsPath, settings);
+  }
 
   // Configure OpenCode permissions
   if (isOpencode) {
@@ -1530,6 +1842,7 @@ function finishInstall(settingsPath, settings, statuslineCommand, shouldInstallS
   let program = 'Claude Code';
   if (runtime === 'opencode') program = 'OpenCode';
   if (runtime === 'gemini') program = 'Gemini';
+  if (runtime === 'cursor') program = 'Cursor CLI';
 
   const command = isOpencode ? '/gsd-help' : '/gsd:help';
   console.log(`

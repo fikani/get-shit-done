@@ -122,16 +122,65 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| INSTALL-01 | TBD | Pending |
-| INSTALL-02 | TBD | Pending |
-| INSTALL-03 | TBD | Pending |
-| ... | TBD | Pending |
+| CONVERT-01 | Phase 1 | Pending |
+| CONVERT-02 | Phase 1 | Pending |
+| CONVERT-03 | Phase 1 | Pending |
+| CONVERT-04 | Phase 1 | Pending |
+| CONVERT-05 | Phase 1 | Pending |
+| CONVERT-06 | Phase 1 | Pending |
+| CONVERT-07 | Phase 1 | Pending |
+| CONVERT-08 | Phase 1 | Pending |
+| CONVERT-09 | Phase 1 | Pending |
+| CONVERT-10 | Phase 1 | Pending |
+| INSTALL-01 | Phase 2 | Pending |
+| INSTALL-02 | Phase 2 | Pending |
+| INSTALL-03 | Phase 2 | Pending |
+| INSTALL-04 | Phase 2 | Pending |
+| INSTALL-05 | Phase 2 | Pending |
+| INSTALL-06 | Phase 2 | Pending |
+| WORKFLOW-01 | Phase 3 | Pending |
+| WORKFLOW-02 | Phase 3 | Pending |
+| WORKFLOW-03 | Phase 3 | Pending |
+| WORKFLOW-04 | Phase 3 | Pending |
+| WORKFLOW-05 | Phase 3 | Pending |
+| WORKFLOW-06 | Phase 3 | Pending |
+| WORKFLOW-07 | Phase 3 | Pending |
+| WORKFLOW-08 | Phase 3 | Pending |
+| HOOK-01 | Phase 3 | Pending |
+| HOOK-02 | Phase 3 | Pending |
+| HOOK-03 | Phase 3 | Pending |
+| HOOK-04 | Phase 3 | Pending |
+| HOOK-05 | Phase 3 | Pending |
+| HOOK-06 | Phase 3 | Pending |
+| HOOK-07 | Phase 3 | Pending |
+| MCP-01 | Phase 3 | Pending |
+| MCP-02 | Phase 3 | Pending |
+| MCP-03 | Phase 3 | Pending |
+| MCP-04 | Phase 3 | Pending |
+| CURSOR-FEAT-01 | Phase 3 | Pending |
+| CURSOR-FEAT-02 | Phase 3 | Pending |
+| CURSOR-FEAT-03 | Phase 3 | Pending |
+| CURSOR-FEAT-04 | Phase 3 | Pending |
+| CURSOR-FEAT-05 | Phase 3 | Pending |
+| VERIFY-01 | Phase 4 | Pending |
+| VERIFY-02 | Phase 4 | Pending |
+| VERIFY-03 | Phase 4 | Pending |
+| VERIFY-04 | Phase 4 | Pending |
+| VERIFY-05 | Phase 4 | Pending |
+| VERIFY-06 | Phase 4 | Pending |
+| VERIFY-07 | Phase 4 | Pending |
+| VERIFY-08 | Phase 4 | Pending |
+| DOCS-01 | Phase 4 | Pending |
+| DOCS-02 | Phase 4 | Pending |
+| DOCS-03 | Phase 4 | Pending |
+| DOCS-04 | Phase 4 | Pending |
+| DOCS-05 | Phase 4 | Pending |
 
 **Coverage:**
 - v1 requirements: 47 total
-- Mapped to phases: 0
-- Unmapped: 47 ⚠️
+- Mapped to phases: 47
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-02-09*
-*Last updated: 2026-02-09 after initial definition*
+*Last updated: 2026-02-09 after roadmap creation*
